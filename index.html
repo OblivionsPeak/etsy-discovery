@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Etsy Discovery</title>
+<style>
+  :root {
+    --bg:         #0d1117;
+    --surface:    #161b22;
+    --border:     #30363d;
+    --accent:     #c4a87a;
+    --accent-dim: rgba(196,168,122,.12);
+    --muted:      #8b949e;
+    --text:       #e6edf3;
+    --like:       #3fb950;
+    --skip:       #6e7681;
+    --save:       #d29922;
+    --danger:     #f85149;
+    --radius:     12px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: .5px; flex: 1; }
+  .brand span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  header button {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  header button:hover { border-color: var(--accent); color: var(--accent); }
+  header button.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  /* ── Setup Screen ── */
+  #setup-screen {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px;
+    max-width: 480px;
+    width: 100%;
+  }
+  .setup-card h2 { font-size: 22px; margin-bottom: 8px; }
+  .setup-card p { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+  .setup-card a { color: var(--accent); }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .field input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #0d1117;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 12px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: opacity .15s;
+  }
+  .btn-primary:hover { opacity: .88; }
+  .setup-err { color: var(--danger); font-size: 13px; margin-top: 10px; display: none; }
+
+  /* ── Main App ── */
+  #app { display: none; flex: 1; flex-direction: column; }
+
+  /* Search bar */
+  .search-bar {
+    padding: 14px 20px;
+    display: flex;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .search-bar input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 14px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .search-bar input:focus { border-color: var(--accent); }
+  .search-bar button {
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #0d1117;
+    font-weight: 700;
+    padding: 9px 18px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: opacity .15s;
+  }
+  .search-bar button:hover { opacity: .88; }
+
+  /* Layout */
+  .app-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 260px;
+    min-width: 260px;
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    overflow-y: auto;
+    background: var(--surface);
+  }
+  .sidebar-section { margin-bottom: 28px; }
+  .sidebar h3 {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-row:last-child { border: none; }
+  .stat-val { color: var(--accent); font-weight: 600; }
+  .tag-chip {
+    display: inline-block;
+    background: var(--accent-dim);
+    border: 1px solid rgba(196,168,122,.2);
+    color: var(--accent);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 12px;
+    margin: 3px 3px 3px 0;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .tag-chip:hover { background: rgba(196,168,122,.22); }
+  .reset-btn {
+    width: 100%;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--danger);
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: border-color .15s;
+  }
+  .reset-btn:hover { border-color: var(--danger); }
+
+  /* Feed */
+  .feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+  }
+  .feed-status {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    padding: 60px 20px;
+  }
+  .feed-status .loader {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .listing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .listing-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color .15s, transform .1s;
+  }
+  .listing-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .listing-card.liked { border-color: var(--like); }
+  .listing-card.saved { border-color: var(--save); }
+  .listing-card.skipped { opacity: .4; }
+  .card-img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--bg);
+    display: block;
+  }
+  .card-img-placeholder {
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--border);
+    font-size: 36px;
+  }
+  .card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-price { font-size: 15px; font-weight: 700; color: var(--accent); }
+  .card-shop { font-size: 11px; color: var(--muted); }
+  .card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .card-tag {
+    font-size: 10px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-radius: 10px;
+    padding: 2px 7px;
+  }
+  .card-actions {
+    display: flex;
+    border-top: 1px solid var(--border);
+  }
+  .card-actions button {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 10px 0;
+    font-size: 18px;
+    cursor: pointer;
+    transition: background .15s;
+    color: var(--text);
+  }
+  .card-actions button:hover { background: rgba(255,255,255,.05); }
+  .card-actions button.btn-like:hover { color: var(--like); }
+  .card-actions button.btn-save:hover { color: var(--save); }
+  .card-actions button.btn-skip:hover { color: var(--danger); }
+  .card-actions button.active-like { color: var(--like); }
+  .card-actions button.active-save { color: var(--save); }
+  .card-match {
+    font-size: 11px;
+    color: var(--like);
+    font-weight: 600;
+  }
+  .load-more {
+    text-align: center;
+    margin-top: 24px;
+  }
+  .load-more button {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 10px 28px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .load-more button:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Saved panel */
+  #saved-panel { display: none; }
+  #saved-panel .feed-status { padding: 40px 20px; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .sidebar { display: none; }
+    .listing-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="brand">Etsy Discovery <span>sim racing &amp; more</span></div>
+  <button id="btn-discover" class="active" onclick="showPanel('discover')">Discover</button>
+  <button id="btn-saved" onclick="showPanel('saved')">Saved ⭐</button>
+  <button onclick="resetApiKey()" title="Change API key">⚙ API Key</button>
+</header>
+
+<!-- ── Setup Screen ── -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h2>Welcome to Etsy Discovery</h2>
+    <p>
+      This app learns what you like and surfaces personalised Etsy listings over time.<br><br>
+      To get started, you need a free Etsy API key:<br>
+      1. Go to <a href="https://www.etsy.com/developers" target="_blank">etsy.com/developers</a><br>
+      2. Click <strong>Register a new app</strong><br>
+      3. Copy the <strong>Keystring</strong> and paste it below.
+    </p>
+    <div class="field">
+      <label>Etsy API Key (Keystring)</label>
+      <input type="password" id="api-key-input" placeholder="Paste your keystring here…" />
+    </div>
+    <div class="field">
+      <label>Seed Search (what to start discovering)</label>
+      <input type="text" id="seed-input" value="sim racing" />
+    </div>
+    <button class="btn-primary" onclick="saveApiKey()">Start Discovering</button>
+    <div class="setup-err" id="setup-err"></div>
+  </div>
+</div>
+
+<!-- ── Main App ── -->
+<div id="app">
+  <div class="search-bar">
+    <input type="text" id="search-input" placeholder="Search Etsy…" onkeydown="if(event.key==='Enter') doSearch()" />
+    <button onclick="doSearch()">Search</button>
+  </div>
+  <div class="app-body">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-section">
+        <h3>Your Stats</h3>
+        <div class="stat-row"><span>Liked</span><span class="stat-val" id="stat-liked">0</span></div>
+        <div class="stat-row"><span>Saved</span><span class="stat-val" id="stat-saved">0</span></div>
+        <div class="stat-row"><span>Skipped</span><span class="stat-val" id="stat-skipped">0</span></div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Your Top Interests</h3>
+        <div id="top-tags"><span style="color:var(--muted);font-size:13px">Like some items to build your profile…</span></div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Price Range</h3>
+        <div class="stat-row"><span>Avg liked price</span><span class="stat-val" id="stat-avg-price">—</span></div>
+        <div class="stat-row"><span>Min</span><span class="stat-val" id="stat-min-price">—</span></div>
+        <div class="stat-row"><span>Max</span><span class="stat-val" id="stat-max-price">—</span></div>
+      </div>
+      <div class="sidebar-section">
+        <button class="reset-btn" onclick="resetProfile()">Reset Taste Profile</button>
+      </div>
+    </aside>
+
+    <!-- Feed -->
+    <main class="feed" id="feed-panel">
+      <div class="feed-status" id="feed-status">
+        <div class="loader"></div>
+        Loading listings…
+      </div>
+      <div class="listing-grid" id="listing-grid"></div>
+      <div class="load-more" id="load-more" style="display:none">
+        <button onclick="loadMore()">Load more</button>
+      </div>
+    </main>
+
+    <!-- Saved panel -->
+    <main class="feed" id="saved-panel">
+      <div class="listing-grid" id="saved-grid"></div>
+      <div class="feed-status" id="saved-empty" style="display:none">
+        No saved items yet — hit ⭐ on any listing.
+      </div>
+    </main>
+
+  </div>
+</div>
+
+<script>
+// ── Storage keys ──
+const KEY_API   = 'etsy_api_key';
+const KEY_SEED  = 'etsy_seed';
+const KEY_PROF  = 'etsy_profile';   // taste profile
+const KEY_SEEN  = 'etsy_seen';      // set of listing IDs already shown
+const KEY_SAVED = 'etsy_saved';     // saved listings
+
+// ── State ──
+let profile  = loadProfile();
+let seen     = new Set(JSON.parse(localStorage.getItem(KEY_SEEN) || '[]'));
+let saved    = JSON.parse(localStorage.getItem(KEY_SAVED) || '[]');
+let listings = [];   // current feed
+let offset   = 0;
+const PAGE   = 24;
+
+// ── Boot ──
+(function init() {
+  const key = localStorage.getItem(KEY_API);
+  if (key) startApp();
+})();
+
+function startApp() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  const seed = localStorage.getItem(KEY_SEED) || 'sim racing';
+  document.getElementById('search-input').value = seed;
+  renderProfile();
+  fetchListings(seed, 0);
+}
+
+// ── Setup ──
+async function saveApiKey() {
+  const key  = document.getElementById('api-key-input').value.trim();
+  const seed = document.getElementById('seed-input').value.trim() || 'sim racing';
+  const err  = document.getElementById('setup-err');
+  err.style.display = 'none';
+  if (!key) { showErr('Please enter your API key.'); return; }
+
+  // Test the key
+  try {
+    const res = await fetch(
+      `https://openapi.etsy.com/v3/application/listings/active?limit=1&keywords=${encodeURIComponent(seed)}`,
+      { headers: { 'x-api-key': key } }
+    );
+    if (!res.ok) { showErr(`API error ${res.status} — double-check your keystring.`); return; }
+  } catch(e) {
+    showErr('Could not reach the Etsy API. Check your key and try again.');
+    return;
+  }
+
+  localStorage.setItem(KEY_API, key);
+  localStorage.setItem(KEY_SEED, seed);
+  startApp();
+}
+
+function showErr(msg) {
+  const el = document.getElementById('setup-err');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function resetApiKey() {
+  localStorage.removeItem(KEY_API);
+  location.reload();
+}
+
+// ── Etsy API ──
+async function etsyFetch(endpoint) {
+  const key = localStorage.getItem(KEY_API);
+  const res = await fetch(`https://openapi.etsy.com/v3/application/${endpoint}`, {
+    headers: { 'x-api-key': key }
+  });
+  if (!res.ok) throw new Error(`Etsy API ${res.status}`);
+  return res.json();
+}
+
+async function fetchListings(keywords, off) {
+  setStatus('loading');
+  try {
+    const params = new URLSearchParams({
+      keywords,
+      limit: PAGE,
+      offset: off,
+      sort_on: 'score',
+    });
+    const data = await etsyFetch(`listings/active?${params}`);
+    const fresh = (data.results || []).filter(l => !seen.has(l.listing_id));
+    if (off === 0) listings = fresh;
+    else listings = [...listings, ...fresh];
+    offset = off + PAGE;
+    renderFeed();
+    document.getElementById('load-more').style.display =
+      data.count > offset ? 'block' : 'none';
+  } catch(e) {
+    setStatus('error', e.message);
+  }
+}
+
+// ── Search ──
+function doSearch() {
+  const kw = document.getElementById('search-input').value.trim();
+  if (!kw) return;
+  offset = 0;
+  fetchListings(kw, 0);
+}
+
+function loadMore() {
+  const kw = document.getElementById('search-input').value.trim();
+  fetchListings(kw, offset);
+}
+
+// ── Render Feed ──
+function renderFeed() {
+  const grid = document.getElementById('listing-grid');
+  setStatus('hidden');
+  if (listings.length === 0) {
+    setStatus('empty');
+    return;
+  }
+
+  // Score each listing against taste profile
+  const scored = listings.map(l => ({ l, score: matchScore(l) }));
+  scored.sort((a, b) => b.score - a.score);
+
+  grid.innerHTML = '';
+  scored.forEach(({ l, score }) => {
+    grid.appendChild(makeCard(l, score));
+  });
+}
+
+function makeCard(l, score) {
+  const div = document.createElement('div');
+  div.className = 'listing-card';
+  div.id = `card-${l.listing_id}`;
+
+  const action = profile.liked.has(String(l.listing_id)) ? 'liked'
+               : profile.saved.has(String(l.listing_id)) ? 'saved'
+               : profile.skipped.has(String(l.listing_id)) ? 'skipped' : '';
+  if (action) div.classList.add(action);
+
+  const price  = l.price ? `$${(l.price.amount / l.price.divisor).toFixed(2)}` : '';
+  const tags   = (l.tags || []).slice(0, 4);
+  const imgUrl = l.images?.[0]?.url_570xN || l.images?.[0]?.url_fullxfull || '';
+
+  div.innerHTML = `
+    ${imgUrl
+      ? `<img class="card-img" src="${imgUrl}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="card-img-placeholder">🛍</div>`}
+    <div class="card-body">
+      <div class="card-title">${escHtml(l.title || '')}</div>
+      ${price ? `<div class="card-price">${price}</div>` : ''}
+      ${l.shop_name ? `<div class="card-shop">by ${escHtml(l.shop_name)}</div>` : ''}
+      ${score > 0 ? `<div class="card-match">✦ ${score} tag match${score !== 1 ? 'es' : ''}</div>` : ''}
+      ${tags.length ? `<div class="card-tags">${tags.map(t => `<span class="card-tag">${escHtml(t)}</span>`).join('')}</div>` : ''}
+    </div>
+    <div class="card-actions">
+      <button class="btn-like ${action==='liked'?'active-like':''}" onclick="interact(${l.listing_id},'like')" title="Like">👍</button>
+      <button class="btn-save ${action==='saved'?'active-save':''}" onclick="interact(${l.listing_id},'save')" title="Save">⭐</button>
+      <button class="btn-skip" onclick="interact(${l.listing_id},'skip')" title="Dismiss">✕</button>
+      <a href="${l.url || `https://www.etsy.com/listing/${l.listing_id}`}" target="_blank"
+         style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px;text-decoration:none"
+         title="View on Etsy">↗</a>
+    </div>`;
+  return div;
+}
+
+// ── Interactions ──
+function interact(id, action) {
+  const l = listings.find(x => x.listing_id === id);
+  if (!l) return;
+  const sid = String(id);
+
+  // Toggle off if already active
+  if (action === 'like' && profile.liked.has(sid)) {
+    profile.liked.delete(sid);
+    removeTags(l.tags || []);
+    removePrice(l.price);
+  } else if (action === 'save' && profile.saved.has(sid)) {
+    profile.saved.delete(sid);
+    saved = saved.filter(s => String(s.listing_id) !== sid);
+  } else {
+    // Clear previous state
+    profile.liked.delete(sid);
+    profile.saved.delete(sid);
+    profile.skipped.delete(sid);
+
+    if (action === 'like') {
+      profile.liked.add(sid);
+      addTags(l.tags || []);
+      addPrice(l.price);
+    } else if (action === 'save') {
+      profile.saved.add(sid);
+      if (!saved.find(s => String(s.listing_id) === sid)) saved.push(l);
+    } else if (action === 'skip') {
+      profile.skipped.add(sid);
+      seen.add(id);
+    }
+  }
+
+  saveProfile();
+  localStorage.setItem(KEY_SAVED, JSON.stringify(saved));
+  localStorage.setItem(KEY_SEEN, JSON.stringify([...seen]));
+
+  // Re-render card
+  const card = document.getElementById(`card-${id}`);
+  if (card) {
+    const newCard = makeCard(l, matchScore(l));
+    card.replaceWith(newCard);
+  }
+  renderProfile();
+}
+
+// ── Taste Profile ──
+function loadProfile() {
+  const raw = JSON.parse(localStorage.getItem(KEY_PROF) || 'null');
+  if (raw) {
+    return {
+      tags:    raw.tags || {},
+      prices:  raw.prices || [],
+      liked:   new Set(raw.liked || []),
+      saved:   new Set(raw.saved || []),
+      skipped: new Set(raw.skipped || []),
+    };
+  }
+  return { tags: {}, prices: [], liked: new Set(), saved: new Set(), skipped: new Set() };
+}
+
+function saveProfile() {
+  localStorage.setItem(KEY_PROF, JSON.stringify({
+    tags:    profile.tags,
+    prices:  profile.prices,
+    liked:   [...profile.liked],
+    saved:   [...profile.saved],
+    skipped: [...profile.skipped],
+  }));
+}
+
+function addTags(tags) {
+  tags.forEach(t => { profile.tags[t] = (profile.tags[t] || 0) + 1; });
+}
+function removeTags(tags) {
+  tags.forEach(t => { if (profile.tags[t]) profile.tags[t] = Math.max(0, profile.tags[t] - 1); });
+}
+function addPrice(p) {
+  if (p) profile.prices.push(p.amount / p.divisor);
+}
+function removePrice(p) {
+  if (!p) return;
+  const v = p.amount / p.divisor;
+  const i = profile.prices.indexOf(v);
+  if (i !== -1) profile.prices.splice(i, 1);
+}
+
+function matchScore(l) {
+  if (!l.tags || Object.keys(profile.tags).length === 0) return 0;
+  return l.tags.reduce((acc, t) => acc + (profile.tags[t] || 0), 0);
+}
+
+function renderProfile() {
+  // Stats
+  document.getElementById('stat-liked').textContent   = profile.liked.size;
+  document.getElementById('stat-saved').textContent   = profile.saved.size;
+  document.getElementById('stat-skipped').textContent = profile.skipped.size;
+
+  // Price
+  if (profile.prices.length > 0) {
+    const avg = profile.prices.reduce((a, b) => a + b, 0) / profile.prices.length;
+    document.getElementById('stat-avg-price').textContent = `$${avg.toFixed(2)}`;
+    document.getElementById('stat-min-price').textContent = `$${Math.min(...profile.prices).toFixed(2)}`;
+    document.getElementById('stat-max-price').textContent = `$${Math.max(...profile.prices).toFixed(2)}`;
+  }
+
+  // Top tags
+  const tagEl = document.getElementById('top-tags');
+  const sorted = Object.entries(profile.tags)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 16);
+  if (sorted.length === 0) {
+    tagEl.innerHTML = '<span style="color:var(--muted);font-size:13px">Like some items to build your profile…</span>';
+  } else {
+    tagEl.innerHTML = sorted.map(([tag, count]) =>
+      `<span class="tag-chip" onclick="searchTag('${escHtml(tag)}')" title="${count} like${count!==1?'s':''}">${escHtml(tag)}</span>`
+    ).join('');
+  }
+}
+
+function searchTag(tag) {
+  document.getElementById('search-input').value = tag;
+  showPanel('discover');
+  fetchListings(tag, 0);
+}
+
+function resetProfile() {
+  if (!confirm('Reset your taste profile? This clears liked tags and price data but keeps saved items.')) return;
+  profile.tags = {};
+  profile.prices = [];
+  profile.liked.clear();
+  profile.skipped.clear();
+  seen.clear();
+  saveProfile();
+  localStorage.setItem(KEY_SEEN, '[]');
+  renderProfile();
+  doSearch();
+}
+
+// ── Saved Panel ──
+function renderSaved() {
+  const grid  = document.getElementById('saved-grid');
+  const empty = document.getElementById('saved-empty');
+  if (saved.length === 0) {
+    grid.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  grid.innerHTML = '';
+  saved.slice().reverse().forEach(l => {
+    const card = makeCard(l, 0);
+    // Override actions for saved panel — show remove button
+    const actionsEl = card.querySelector('.card-actions');
+    const saveBtn = actionsEl.querySelector('.btn-save');
+    saveBtn.classList.add('active-save');
+    grid.appendChild(card);
+  });
+}
+
+// ── Panel switching ──
+function showPanel(name) {
+  document.getElementById('feed-panel').style.display   = name === 'discover' ? 'block' : 'none';
+  document.getElementById('saved-panel').style.display  = name === 'saved'    ? 'block' : 'none';
+  document.getElementById('load-more').style.display    = name === 'discover' ? (document.getElementById('load-more').dataset.show === 'true' ? 'block' : 'none') : 'none';
+  document.getElementById('btn-discover').classList.toggle('active', name === 'discover');
+  document.getElementById('btn-saved').classList.toggle('active', name === 'saved');
+  if (name === 'saved') renderSaved();
+}
+
+// ── Helpers ──
+function setStatus(state, msg) {
+  const el   = document.getElementById('feed-status');
+  const grid = document.getElementById('listing-grid');
+  if (state === 'loading') {
+    el.style.display = 'block';
+    el.innerHTML = '<div class="loader"></div>Loading listings…';
+    grid.innerHTML = '';
+  } else if (state === 'error') {
+    el.style.display = 'block';
+    el.innerHTML = `<span style="color:var(--danger)">⚠ ${escHtml(msg || 'Error loading listings')}</span>`;
+  } else if (state === 'empty') {
+    el.style.display = 'block';
+    el.innerHTML = 'No listings found — try a different search.';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
